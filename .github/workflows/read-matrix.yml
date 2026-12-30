@@ -1,11 +1,16 @@
 name: omnivoice-read-matrix
-# 20 public runners (4 CPU each) read private texts fetched with DATA_TOKEN secret.
-# Do NOT dispatch until sample quality is approved.
 'on':
   workflow_dispatch:
     inputs:
-      num_step: {description: 'diffusion steps', default: '8'}
-permissions: {contents: read}
+      num_step:
+        description: 'Diffusion steps (16 preserves the current production setting)'
+        default: '16'
+      tuning:
+        description: 'Autotune CPU threads and batch size per runner'
+        type: boolean
+        default: true
+permissions:
+  contents: read
 jobs:
   read:
     runs-on: ubuntu-latest
@@ -18,25 +23,39 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: {python-version: '3.12'}
+        with:
+          python-version: '3.12'
       - uses: actions/cache@v4
-        with: {path: ~/.cache/huggingface, key: omnivoice-hf-v1}
+        with:
+          path: ~/.cache/huggingface
+          key: omnivoice-hf-v1
       - name: install omnivoice
         run: |
           pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install -q omnivoice soundfile
       - name: decrypt data bundle
-        env: {DATA_KEY: '${{ secrets.DATA_KEY }}'}
+        env:
+          DATA_KEY: ${{ secrets.DATA_KEY }}
         run: |
           test -n "$DATA_KEY" || { echo "DATA_KEY secret missing"; exit 1; }
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in data/bundle.enc -out /tmp/bundle.zip -pass "pass:$DATA_KEY"
           mkdir -p data && unzip -o -q /tmp/bundle.zip -d data
-          ls data/texts | wc -l
-      - name: read shard parts (474-516 split round-robin over 20 shards)
-        env: {NUM_STEP: '${{ inputs.num_step }}'}
+          rm -f /tmp/bundle.zip
+      - name: read load-balanced shard
+        env:
+          NUM_STEP: ${{ inputs.num_step }}
+          AUTO_TUNE: ${{ inputs.tuning }}
         run: |
-          PARTS=$(python3 -c "print(' '.join(f'part{n}' for n in range(474,517) if (n-474)%20==${{ matrix.shard }}))")
-          echo "shard ${{ matrix.shard }}: $PARTS"
-          set -o pipefail; python tts_cpu.py $PARTS 2>&1 | tee read.log
+          set -o pipefail
+          args=()
+          if [ "$AUTO_TUNE" = "true" ]; then args+=(--auto-tune --tune-json tune.json); fi
+          python tts_cpu.py --shard ${{ matrix.shard }} --shards 20 --budget-minutes 320 "${args[@]}" 2>&1 | tee read.log
       - uses: actions/upload-artifact@v4
-        with: {name: "chunks-shard-${{ matrix.shard }}", path: "out/*_chunks.zip"}
+        if: always()
+        with:
+          name: chunks-shard-${{ matrix.shard }}
+          path: |
+            out/*_chunks.zip
+            out/*_partial.zip
+          compression-level: 0
+          if-no-files-found: warn
