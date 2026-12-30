@@ -1,0 +1,23 @@
+name: omnivoice-bench-public
+'on':
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/cache@v4
+        with: {path: ~/.cache/huggingface, key: omnivoice-hf-v1}
+      - run: |
+          nproc; free -m
+          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg
+          espeak-ng -v vi -w ref_synth.wav "xin chao, day la giong mau tong hop de do toc do sinh giong noi"
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q omnivoice soundfile
+      - run: python bench.py 2>&1 | tee bench.log
+      - uses: actions/upload-artifact@v4
+        with: {name: omnivoice-bench-public-out, path: "out/\nbench.log"}
