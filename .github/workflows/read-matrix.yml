@@ -37,6 +37,6 @@ jobs:
         run: |
           PARTS=$(python3 -c "print(' '.join(f'part{n}' for n in range(474,517) if (n-474)%20==${{ matrix.shard }}))")
           echo "shard ${{ matrix.shard }}: $PARTS"
-          python tts_cpu.py $PARTS 2>&1 | tee read.log
+          set -o pipefail; python tts_cpu.py $PARTS 2>&1 | tee read.log
       - uses: actions/upload-artifact@v4
         with: {name: "chunks-shard-${{ matrix.shard }}", path: "out/*_chunks.zip"}
