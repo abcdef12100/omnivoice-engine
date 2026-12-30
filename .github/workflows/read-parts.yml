@@ -19,7 +19,69 @@ jobs:
       fail-fast: false
       max-parallel: 20
       matrix:
-        part: [475, 476, 477, 495, 496, 497, 515, 516]
+        include:
+          - {label: '896-936', parts: 'part896 part936'}
+          - {label: '788-953', parts: 'part788 part953'}
+          - {label: '940-915', parts: 'part940 part915'}
+          - {label: '927-910', parts: 'part927 part910'}
+          - {label: '961-899', parts: 'part961 part899'}
+          - {label: '886-935', parts: 'part886 part935'}
+          - {label: '919-905', parts: 'part919 part905'}
+          - {label: '939-982', parts: 'part939 part982'}
+          - {label: '941-978', parts: 'part941 part978'}
+          - {label: '867-973', parts: 'part867 part973'}
+          - {label: '887-900', parts: 'part887 part900'}
+          - {label: '842-972', parts: 'part842 part972'}
+          - {label: '920-943', parts: 'part920 part943'}
+          - {label: '968-903', parts: 'part968 part903'}
+          - {label: '843-979', parts: 'part843 part979'}
+          - {label: '926-971', parts: 'part926 part971'}
+          - {label: '928-923', parts: 'part928 part923'}
+          - {label: '952-917', parts: 'part952 part917'}
+          - {label: '921-909', parts: 'part921 part909'}
+          - {label: '929-897', parts: 'part929 part897'}
+          - {label: '984-880', parts: 'part984 part880'}
+          - {label: '740-913', parts: 'part740 part913'}
+          - {label: '802-907', parts: 'part802 part907'}
+          - {label: '914-906', parts: 'part914 part906'}
+          - {label: '931-949', parts: 'part931 part949'}
+          - {label: '938-924', parts: 'part938 part924'}
+          - {label: '983-881', parts: 'part983 part881'}
+          - {label: '864-967', parts: 'part864 part967'}
+          - {label: '892-960', parts: 'part892 part960'}
+          - {label: '942-912', parts: 'part942 part912'}
+          - {label: '955-872', parts: 'part955 part872'}
+          - {label: '863-844', parts: 'part863 part844'}
+          - {label: '894-966', parts: 'part894 part966'}
+          - {label: '944-951', parts: 'part944 part951'}
+          - {label: '974-947', parts: 'part974 part947'}
+          - {label: '875-930', parts: 'part875 part930'}
+          - {label: '895-841', parts: 'part895 part841'}
+          - {label: '934-985', parts: 'part934 part985'}
+          - {label: '945-977', parts: 'part945 part977'}
+          - {label: '962-975', parts: 'part962 part975'}
+          - {label: '964-922', parts: 'part964 part922'}
+          - {label: '965-911', parts: 'part965 part911'}
+          - {label: '901-908', parts: 'part901 part908'}
+          - {label: '904-871', parts: 'part904 part871'}
+          - {label: '932-868', parts: 'part932 part868'}
+          - {label: '954-865', parts: 'part954 part865'}
+          - {label: '957-862', parts: 'part957 part862'}
+          - {label: '963-789', parts: 'part963 part789'}
+          - {label: '803-970', parts: 'part803 part970'}
+          - {label: '925-969', parts: 'part925 part969'}
+          - {label: '742-959', parts: 'part742 part959'}
+          - {label: '980-950', parts: 'part980 part950'}
+          - {label: '981-902', parts: 'part981 part902'}
+          - {label: '918-898', parts: 'part918 part898'}
+          - {label: '933-869', parts: 'part933 part869'}
+          - {label: '916-866', parts: 'part916 part866'}
+          - {label: '937-893', parts: 'part937 part893'}
+          - {label: '946-804', parts: 'part946 part804'}
+          - {label: '956-976', parts: 'part956 part976'}
+          - {label: '873-948', parts: 'part873 part948'}
+          - {label: '958-741', parts: 'part958 part741'}
+          - {label: '861-874', parts: 'part861 part874'}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -41,7 +103,7 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in data/bundle.enc -out /tmp/bundle.zip -pass "pass:$DATA_KEY"
           mkdir -p data && unzip -o -q /tmp/bundle.zip -d data
           rm -f /tmp/bundle.zip
-      - name: read single part
+      - name: read parts
         env:
           NUM_STEP: ${{ inputs.num_step }}
           AUTO_TUNE: ${{ inputs.tuning }}
@@ -49,11 +111,11 @@ jobs:
           set -o pipefail
           args=()
           if [ "$AUTO_TUNE" = "true" ]; then args+=(--auto-tune --tune-json tune.json); fi
-          python tts_cpu.py part${{ matrix.part }} --budget-minutes 320 "${args[@]}" 2>&1 | tee read.log
+          python tts_cpu.py ${{ matrix.parts }} --budget-minutes 320 "${args[@]}" 2>&1 | tee read.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: chunks-part-${{ matrix.part }}
+          name: chunks-${{ matrix.label }}
           path: |
             out/*_chunks.zip
             out/*_partial.zip
